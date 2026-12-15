@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>이세계 전생 TRPG: 운명의 주사위</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'sans-serif'],
+                        serif: ['"Noto Serif KR"', 'serif'],
+                    },
+                    colors: {
+                        arcane: {
+                            950: '#090910',
+                            900: '#11121f',
+                            800: '#1a1c30',
+                            700: '#272a46',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #11121f;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #373b5e;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f59e0b;
+        }
+        @keyframes diceShake {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-15deg) scale(1.1); }
+            50% { transform: rotate(15deg) scale(1.15); }
+            75% { transform: rotate(-10deg) scale(1.1); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+        .animate-dice {
+            animation: diceShake 0.4s ease-in-out;
+        }
+        .parchment-border {
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.08), inset 0 0 15px rgba(0, 0, 0, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-arcane-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-amber-500 selection:text-arcane-950">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-arcane-900/90 backdrop-blur-md border-b border-amber-500/20 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-arcane-950 shadow-lg shadow-amber-500/20 shrink-0">
+                    <i class="fa-solid fa-dice-d20 text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-serif font-bold text-base sm:text-xl tracking-wide text-amber-400">이세계 전생 TRPG</h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">운명의 d20 랜덤 전생 & AI 게임 마스터</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <button id="btn-apikey" class="px-3 py-1.5 rounded-lg bg-arcane-800 hover:bg-arcane-700 text-xs sm:text-sm text-indigo-300 border border-indigo-500/30 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-key"></i>
+                    <span id="apikey-status-label">API 키</span>
+                </button>
+                <button id="btn-rules" class="px-3 py-1.5 rounded-lg bg-arcane-800 hover:bg-arcane-700 text-xs sm:text-sm text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-book-open"></i>
+                    <span>룰북</span>
+                </button>
+                <button id="btn-reset-all" class="hidden px-3 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-xs sm:text-sm text-rose-300 border border-rose-500/30 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-left"></i>
+                    <span class="hidden sm:inline">새로 전생하기</span>
+                    <span class="sm:hidden">초기화</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Toast -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-arcane-800 border border-amber-500/50 text-amber-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+            <i id="toast-icon" class="fa-solid fa-circle-info text-amber-400"></i>
+            <span id="toast-msg" class="text-sm font-medium">알림 메시지</span>
+        </div>
+    </div>
+
+    <!-- API Key Modal -->
+    <div id="apikey-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-arcane-900 border border-indigo-500/30 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700/80 pb-3 mb-4">
+                <h2 class="font-serif text-lg font-bold text-indigo-300 flex items-center gap-2">
+                    <i class="fa-solid fa-key"></i> Gemini API 키 설정
+                </h2>
+                <button id="btn-close-apikey" class="text-slate-400 hover:text-white p-1.5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed mb-3">
+                실시간 AI GM 연결을 위해 Gemini API 키를 입력하세요. 입력한 키는 이 브라우저(<code class="text-amber-300">localStorage</code>)에만 저장됩니다. 비워 두면 기본 내장 스토리 모드로 바로 플레이할 수 있습니다.
+            </p>
+            <input type="password" id="input-apikey" placeholder="AIzaSy..." 
+                class="w-full bg-arcane-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none mb-4">
+            <div class="flex justify-end gap-2">
+                <button type="button" id="btn-clear-apikey" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">비우기</button>
+                <button type="button" id="btn-save-apikey" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">저장하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rules Modal -->
+    <div id="rules-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-arcane-900 border border-amber-500/30 rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-700/80 pb-4 mb-4">
+                <h2 class="font-serif text-xl font-bold text-amber-400 flex items-center gap-2">
+                    <i class="fa-solid fa-scroll"></i> 이세계 커스텀 d20 룰 가이드
+                </h2>
+                <button id="btn-close-rules" class="text-slate-400 hover:text-white p-2 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="space-y-4 text-sm text-slate-300 leading-relaxed">
+                <div class="bg-arcane-800/70 p-4 rounded-xl border border-slate-700/50">
+                    <h3 class="font-bold text-amber-300 mb-2">1. 1d20 판정 기준</h3>
+                    <ul class="space-y-1.5">
+                        <li><span class="text-rose-400 font-bold">1 (대실패 / Fumble):</span> 의도와 정반대의 황당하고 치명적인 사태가 발생합니다.</li>
+                        <li><span class="text-orange-300 font-bold">2 ~ 9 (실패):</span> 행동에 실패하거나 불리한 페널티를 얻습니다.</li>
+                        <li><span class="text-emerald-300 font-bold">10 ~ 19 (성공):</span> 의도한 행동을 무난하게 성공합니다.</li>
+                        <li><span class="text-amber-400 font-bold">20 (대성공 / Critical):</span> 기적적인 수준의 극적인 성공과 추가 이득을 얻습니다.</li>
+                    </ul>
+                </div>
+                <div class="bg-arcane-800/70 p-4 rounded-xl border border-slate-700/50">
+                    <h3 class="font-bold text-amber-300 mb-2">2. 4대 핵심 스탯</h3>
+                    <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <li><strong class="text-white">힘 (STR):</strong> 근접 공격, 물리 돌파, 완력</li>
+                        <li><strong class="text-white">민첩 (DEX):</strong> 회피, 선제공격, 은신, 손재주</li>
+                        <li><strong class="text-white">지능 (INT):</strong> 마법 구사, 지식, 조사, 추리</li>
+                        <li><strong class="text-white">매력 (CHA):</strong> 설득, 기만, 교섭, 카리스마</li>
+                    </ul>
+                </div>
+                <div class="bg-arcane-800/70 p-4 rounded-xl border border-slate-700/50">
+                    <h3 class="font-bold text-amber-300 mb-1">3. 부조화 극복의 재미</h3>
+                    <p>지능이 낮은 마법사나 힘이 약한 전사가 나올 수도 있습니다! 황당한 스탯과 종족·직업 조합을 기발한 임기응변과 주사위 운으로 극복해 보세요.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PHASE 1: CHARACTER CREATION -->
+    <main id="creation-screen" class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-10">
+        <div class="text-center mb-8">
+            <span class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium mb-3">
+                STEP 1. 영혼의 재구성
+            </span>
+            <h2 class="font-serif text-2xl sm:text-4xl font-bold text-white mb-2">이세계 전생 가챠 시트</h2>
+            <p class="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
+                전생 전의 기억을 입력한 뒤, 운명의 주사위를 굴려 이세계에서 태어날 종족과 직업, 능력치를 결정하세요.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 bg-arcane-900 border border-slate-800 rounded-2xl p-6 parchment-border flex flex-col justify-between">
+                <div>
+                    <h3 class="font-serif text-lg font-bold text-amber-400 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-feather-pointed"></i> 전생 전 기억 (직접 입력)
+                    </h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label for="char-name" class="block text-xs font-medium text-slate-300 mb-1.5">캐릭터 이름 <span class="text-rose-400">*</span></label>
+                            <input type="text" id="char-name" placeholder="예: 강현우 / 아서 펜드래건" 
+                                class="w-full bg-arcane-950 border border-slate-700 focus:border-amber-500 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none transition">
+                        </div>
+
+                        <div>
+                            <label for="char-bg" class="block text-xs font-medium text-slate-300 mb-1.5">전생 전 직업 및 사망(전생) 계기 <span class="text-rose-400">*</span></label>
+                            <textarea id="char-bg" rows="5" placeholder="예: 평범한 야간 편의점 알바생이었다. 폐기 도시락을 전자레인지에 돌리던 중 갑자기 편의점 바닥에 마법진이 열리며 이세계로 빨려 들어갔다." 
+                                class="w-full bg-arcane-950 border border-slate-700 focus:border-amber-500 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none transition resize-none leading-relaxed"></textarea>
+                        </div>
+
+                        <div>
+                            <span class="block text-[11px] text-slate-400 mb-1.5">빠른 배경 예시 채우기:</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" class="preset-bg-btn text-xs bg-arcane-800 hover:bg-arcane-700 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700 transition"
+                                    data-name="김민수" data-bg="밤샘 야근을 마치고 퇴근하던 3년 차 개발자. 자판기 캔커피를 뽑으려다 시공간 균열에 휘말려 전생했다.">
+                                    야근 개발자
+                                </button>
+                                <button type="button" class="preset-bg-btn text-xs bg-arcane-800 hover:bg-arcane-700 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700 transition"
+                                    data-name="한소희" data-bg="밴드부 보컬 겸 기타리스트였던 고등학생. 합주실 앰프 플러그를 꽂는 순간 감전과 함께 빛 속으로 빨려 들어갔다.">
+                                    밴드부 고교생
+                                </button>
+                                <button type="button" class="preset-bg-btn text-xs bg-arcane-800 hover:bg-arcane-700 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700 transition"
+                                    data-name="박태식" data-bg="동네 헬스장 관장 출신. 벤치프레스 180kg을 들다가 갑자기 이세계 여신의 실수로 소환당했다.">
+                                    헬스장 관장
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 pt-4 border-t border-slate-800 text-xs text-slate-400 flex items-start gap-2">
+                    <i class="fa-solid fa-wand-sparkles text-amber-400 mt-0.5"></i>
+                    <p>전생 전의 직업이나 취미는 이세계에서 기발한 임기응변을 발휘할 때 훌륭한 롤플레잉 소재가 됩니다.</p>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-arcane-900 border border-slate-800 rounded-2xl p-6 parchment-border flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                        <h3 class="font-serif text-lg font-bold text-amber-400 flex items-center gap-2">
+                            <i class="fa-solid fa-dice"></i> 이세계 운명 가챠 (랜덤 주사위)
+                        </h3>
+                        <button type="button" id="btn-roll-all" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-arcane-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition transform active:scale-95 flex items-center gap-2">
+                            <i class="fa-solid fa-dice-d20"></i>
+                            <span>전체 한 번에 굴리기!</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                        <div class="bg-arcane-950 border border-slate-800 rounded-xl p-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-semibold text-indigo-300 uppercase tracking-wider">종족 (1d6)</span>
+                                <button type="button" id="btn-roll-race" class="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40 text-xs font-medium transition flex items-center gap-1">
+                                    <i class="fa-solid fa-dice-six" id="icon-roll-race"></i> 굴리기
+                                </button>
+                            </div>
+                            <div id="race-result-box" class="min-h-[72px] flex flex-col justify-center">
+                                <p class="text-slate-500 text-sm">주사위를 굴려 종족을 결정하세요</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-arcane-950 border border-slate-800 rounded-xl p-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-semibold text-emerald-300 uppercase tracking-wider">직업 (1d6)</span>
+                                <button type="button" id="btn-roll-class" class="px-2.5 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border border-emerald-500/40 text-xs font-medium transition flex items-center gap-1">
+                                    <i class="fa-solid fa-dice-six" id="icon-roll-class"></i> 굴리기
+                                </button>
+                            </div>
+                            <div id="class-result-box" class="min-h-[72px] flex flex-col justify-center">
+                                <p class="text-slate-500 text-sm">주사위를 굴려 직업을 결정하세요</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-arcane-950 border border-slate-800 rounded-xl p-4">
+                        <div class="flex justify-between items-center mb-3">
+                            <span class="text-xs font-semibold text-amber-300 uppercase tracking-wider">4대 핵심 능력치 (각 1d20)</span>
+                            <button type="button" id="btn-roll-stats" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-medium transition flex items-center gap-1">
+                                <i class="fa-solid fa-dice-d20" id="icon-roll-stats"></i> 스탯 4종 굴리기
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <div class="bg-arcane-900 border border-slate-800 rounded-xl p-3 text-center flex flex-col items-center justify-between">
+                                <span class="text-xs text-slate-400 font-medium">힘 (STR)</span>
+                                <div id="stat-str-val" class="text-2xl font-serif font-black text-slate-600 my-1.5">-</div>
+                                <button type="button" data-stat="str" class="btn-roll-single-stat text-[11px] text-amber-400/80 hover:text-amber-300 underline">개별 굴림</button>
+                            </div>
+                            <div class="bg-arcane-900 border border-slate-800 rounded-xl p-3 text-center flex flex-col items-center justify-between">
+                                <span class="text-xs text-slate-400 font-medium">민첩 (DEX)</span>
+                                <div id="stat-dex-val" class="text-2xl font-serif font-black text-slate-600 my-1.5">-</div>
+                                <button type="button" data-stat="dex" class="btn-roll-single-stat text-[11px] text-amber-400/80 hover:text-amber-300 underline">개별 굴림</button>
+                            </div>
+                            <div class="bg-arcane-900 border border-slate-800 rounded-xl p-3 text-center flex flex-col items-center justify-between">
+                                <span class="text-xs text-slate-400 font-medium">지능 (INT)</span>
+                                <div id="stat-int-val" class="text-2xl font-serif font-black text-slate-600 my-1.5">-</div>
+                                <button type="button" data-stat="int" class="btn-roll-single-stat text-[11px] text-amber-400/80 hover:text-amber-300 underline">개별 굴림</button>
+                            </div>
+                            <div class="bg-arcane-900 border border-slate-800 rounded-xl p-3 text-center flex flex-col items-center justify-between">
+                                <span class="text-xs text-slate-400 font-medium">매력 (CHA)</span>
+                                <div id="stat-cha-val" class="text-2xl font-serif font-black text-slate-600 my-1.5">-</div>
+                                <button type="button" data-stat="cha" class="btn-roll-single-stat text-[11px] text-amber-400/80 hover:text-amber-300 underline">개별 굴림</button>
+                            </div>
+                        </div>
+                        
+                        <div id="build-comment-box" class="mt-3 pt-3 border-t border-slate-800/80 hidden">
+                            <p id="build-comment-text" class="text-xs text-amber-200/90 italic"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <button type="button" id="btn-start-adventure" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-arcane-950 font-extrabold text-base shadow-xl shadow-emerald-500/20 transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-door-open"></i>
+                        <span>이 시트로 이세계 전생 시작하기!</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- PHASE 2: GAMEPLAY SCREEN -->
+    <main id="gameplay-screen" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[calc(100vh-64px)]">
+        <aside class="lg:col-span-4 xl:col-span-3 bg-arcane-900 border border-slate-800 rounded-2xl p-4 parchment-border flex flex-col justify-between overflow-y-auto">
+            <div>
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">CHARACTER SHEET</span>
+                        <h2 id="sheet-name" class="font-serif text-xl font-bold text-white">이름</h2>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] text-slate-400 block">체력 (HP)</span>
+                        <div class="flex items-center gap-1.5">
+                            <button id="btn-hp-minus" class="w-5 h-5 rounded bg-slate-800 hover:bg-rose-900 text-xs text-slate-300">-</button>
+                            <span id="sheet-hp" class="font-bold text-rose-400 text-sm">20 / 20</span>
+                            <button id="btn-hp-plus" class="w-5 h-5 rounded bg-slate-800 hover:bg-emerald-900 text-xs text-slate-300">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <div class="bg-arcane-950 border border-indigo-500/30 rounded-xl p-2.5">
+                        <span class="text-[10px] text-indigo-300 block">종족</span>
+                        <span id="sheet-race" class="font-bold text-xs sm:text-sm text-white">-</span>
+                    </div>
+                    <div class="bg-arcane-950 border border-emerald-500/30 rounded-xl p-2.5">
+                        <span class="text-[10px] text-emerald-300 block">직업</span>
+                        <span id="sheet-class" class="font-bold text-xs sm:text-sm text-white">-</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-1.5 mb-3">
+                    <div class="bg-arcane-950 border border-slate-800 rounded-lg p-2 text-center">
+                        <span class="text-[10px] text-slate-400 block">힘 STR</span>
+                        <span id="sheet-str" class="font-serif font-bold text-base text-amber-400">10</span>
+                    </div>
+                    <div class="bg-arcane-950 border border-slate-800 rounded-lg p-2 text-center">
+                        <span class="text-[10px] text-slate-400 block">민첩 DEX</span>
+                        <span id="sheet-dex" class="font-serif font-bold text-base text-amber-400">10</span>
+                    </div>
+                    <div class="bg-arcane-950 border border-slate-800 rounded-lg p-2 text-center">
+                        <span class="text-[10px] text-slate-400 block">지능 INT</span>
+                        <span id="sheet-int" class="font-serif font-bold text-base text-amber-400">10</span>
+                    </div>
+                    <div class="bg-arcane-950 border border-slate-800 rounded-lg p-2 text-center">
+                        <span class="text-[10px] text-slate-400 block">매력 CHA</span>
+                        <span id="sheet-cha" class="font-serif font-bold text-base text-amber-400">10</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    <div class="bg-arcane-950/70 border border-slate-800/80 rounded-xl p-2.5">
+                        <span class="text-amber-400 font-semibold block mb-0.5"><i class="fa-solid fa-sparkles mr-1"></i>종족 / 직업 특성</span>
+                        <p id="sheet-traits" class="text-slate-300 leading-relaxed">-</p>
+                    </div>
+                    <div class="bg-arcane-950/70 border border-slate-800/80 rounded-xl p-2.5">
+                        <span class="text-slate-400 font-semibold block mb-0.5"><i class="fa-solid fa-clock-rotate-left mr-1"></i>전생 전 기억</span>
+                        <p id="sheet-bg" class="text-slate-400 leading-relaxed line-clamp-3 hover:line-clamp-none transition-all">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
+                <span><strong class="text-rose-400">1</strong> 대실패</span>
+                <span><strong class="text-orange-300">2-9</strong> 실패</span>
+                <span><strong class="text-emerald-300">10-19</strong> 성공</span>
+                <span><strong class="text-amber-400">20</strong> 대성공</span>
+            </div>
+        </aside>
+
+        <section class="lg:col-span-8 xl:col-span-9 bg-arcane-900 border border-slate-800 rounded-2xl parchment-border flex flex-col overflow-hidden min-h-[520px] max-h-[82vh]">
+            <div id="chat-log" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 scroll-smooth"></div>
+
+            <div id="gm-loading" class="hidden px-6 py-2.5 bg-arcane-950/60 border-t border-slate-800/80 flex items-center gap-3 text-amber-300 text-xs sm:text-sm">
+                <i class="fa-solid fa-dice-d20 fa-spin text-amber-400 text-base"></i>
+                <span class="font-serif">게임 마스터(GM)가 운명의 실타래를 엮고 있습니다...</span>
+            </div>
+
+            <div id="suggested-actions-container" class="hidden px-4 py-2.5 bg-arcane-950/90 border-t border-slate-800/80">
+                <span class="text-[11px] text-slate-400 block mb-1.5"><i class="fa-solid fa-compass text-amber-400 mr-1"></i>추천 행동:</span>
+                <div id="suggested-actions-list" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="p-3 sm:p-4 bg-arcane-950 border-t border-slate-800">
+                <form id="action-form" class="flex flex-col sm:flex-row gap-2.5">
+                    <button type="button" id="btn-roll-d20-action" 
+                        class="px-4 py-3 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-arcane-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 transition transform active:scale-95 flex items-center justify-center gap-2 shrink-0">
+                        <i class="fa-solid fa-dice-d20 text-lg" id="action-dice-icon"></i>
+                        <span>1d20 주사위 굴리기</span>
+                    </button>
+
+                    <div class="flex-1 flex gap-2">
+                        <input type="text" id="player-input" placeholder="행동을 자유롭게 선언하세요 (예: 주위를 경계하며 마법진을 조사한다)..." 
+                            class="flex-1 bg-arcane-900 border border-slate-700 focus:border-amber-500 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none transition">
+                        <button type="submit" id="btn-send-action"
+                            class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition flex items-center justify-center gap-1.5 shrink-0">
+                            <span>선언</span>
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const RACES = {
+            1: { name: "반신 (Demigod)", trait: "신격 폭주: 일시적으로 신체 능력을 극대화할 수 있으나 반동으로 탈진할 수 있음.", hpBonus: 4 },
+            2: { name: "천사 (Angel)", trait: "천상의 가호: 신성 계열과 비행에 강점이 있으나 고지식하거나 의외의 허점이 있음.", hpBonus: 2 },
+            3: { name: "뱀파이어 (Vampire)", trait: "밤의 귀족: 매혹과 흡혈 능력을 지녔으나 직사광선이나 성수에 취약함.", hpBonus: 2 },
+            4: { name: "인간 (Human)", trait: "무한한 적응력: 특별한 종족 페널티는 없지만 오직 본인의 스탯과 기지로 버텨야 함.", hpBonus: 0 },
+            5: { name: "엘프 / 정령 친화종", trait: "정령의 속삭임: 자연과 교감하며 마력 감응력이 뛰어나지만 육체적 맷집이 약함.", hpBonus: -1 },
+            6: { name: "마족 / 수인", trait: "야성의 본능: 압도적인 신체 특성이나 이질적인 외형으로 위압감을 줌.", hpBonus: 3 }
+        };
+
+        const CLASSES = {
+            1: { name: "주술사 / 흑마법사", trait: "저주 술식: 적에게 디버프를 걸어 약화시키며 기괴한 주술을 다룸.", hpBonus: 0 },
+            2: { name: "성기사 / 사제", trait: "성스러운 방패: 신성력과 치유, 아군 보호에 특화됨.", hpBonus: 4 },
+            3: { name: "드루이드", trait: "자연의 대변자: 동식물과 소통하고 지형지물을 다루는 능력.", hpBonus: 2 },
+            4: { name: "음유시인 (바드)", trait: "영혼의 선율: 노래와 연주로 아군을 보조하거나 적의 시선을 끎.", hpBonus: 1 },
+            5: { name: "전사 / 광전사", trait: "불굴의 투지: 순수 무력과 맷집으로 전선을 돌파함.", hpBonus: 5 },
+            6: { name: "마법사 / 연금술사", trait: "비전 탐구자: 강력한 원소 마법과 연금술을 쓰지만 지능이 낮으면 주문서 해독조차 고역임.", hpBonus: -1 }
+        };
+
+        const API_KEY_STORAGE = "isekai_trpg_gemini_api_key";
+
+        const state = {
+            character: {
+                name: "",
+                background: "",
+                raceRoll: null,
+                race: null,
+                classRoll: null,
+                charClass: null,
+                stats: { str: null, dex: null, int: null, cha: null },
+                hp: 20,
+                maxHp: 20
+            },
+            chatHistory: [],
+            isGenerating: false,
+            turnCount: 0
+        };
+
+        function getStoredApiKey() {
+            return (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+        }
+
+        function updateApiKeyBadge() {
+            const label = document.getElementById("apikey-status-label");
+            label.textContent = getStoredApiKey() ? "API 키 연결됨" : "API 키(선택)";
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-msg');
+            const iconEl = document.getElementById('toast-icon');
+            
+            msgEl.textContent = message;
+            if (type === 'error') iconEl.className = 'fa-solid fa-triangle-exclamation text-rose-400';
+            else if (type === 'success') iconEl.className = 'fa-solid fa-sparkles text-emerald-400';
+            else iconEl.className = 'fa-solid fa-circle-info text-amber-400';
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3200);
+        }
+
+        function rollDie(sides) {
+            return Math.floor(Math.random() * sides) + 1;
+        }
+
+        function triggerDiceAnimation(elementId) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            el.classList.remove('animate-dice');
+            void el.offsetWidth;
+            el.classList.add('animate-dice');
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function rollRace() {
+            triggerDiceAnimation('icon-roll-race');
+            const roll = rollDie(6);
+            const raceData = RACES[roll];
+            state.character.raceRoll = roll;
+            state.character.race = raceData;
+            document.getElementById('race-result-box').innerHTML = `
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold text-xs">주사위: ${roll}</span>
+                    <span class="font-serif font-bold text-base text-white">${raceData.name}</span>
+                </div>
+                <p class="text-xs text-slate-400 leading-snug">${raceData.trait}</p>
+            `;
+            evaluateBuildSynergy();
+        }
+
+        function rollClass() {
+            triggerDiceAnimation('icon-roll-class');
+            const roll = rollDie(6);
+            const classData = CLASSES[roll];
+            state.character.classRoll = roll;
+            state.character.charClass = classData;
+            document.getElementById('class-result-box').innerHTML = `
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-xs">주사위: ${roll}</span>
+                    <span class="font-serif font-bold text-base text-white">${classData.name}</span>
+                </div>
+                <p class="text-xs text-slate-400 leading-snug">${classData.trait}</p>
+            `;
+            evaluateBuildSynergy();
+        }
+
+        function rollSingleStat(statKey) {
+            const roll = rollDie(20);
+            state.character.stats[statKey] = roll;
+            const valEl = document.getElementById(`stat-${statKey}-val`);
+            valEl.textContent = roll;
+            valEl.className = 'text-2xl font-serif font-black my-1.5 transition-all ';
+            if (roll === 20) valEl.className += 'text-amber-400 scale-110';
+            else if (roll >= 15) valEl.className += 'text-emerald-400';
+            else if (roll <= 5) valEl.className += 'text-rose-400';
+            else valEl.className += 'text-white';
+            evaluateBuildSynergy();
+        }
+
+        function rollAllStats() {
+            triggerDiceAnimation('icon-roll-stats');
+            ['str', 'dex', 'int', 'cha'].forEach(stat => rollSingleStat(stat));
+        }
+
+        function evaluateBuildSynergy() {
+            const { race, charClass, stats } = state.character;
+            if (!race || !charClass || stats.str === null || stats.dex === null || stats.int === null || stats.cha === null) return;
+
+            const commentBox = document.getElementById('build-comment-box');
+            const commentText = document.getElementById('build-comment-text');
+            let comment = "";
+
+            if (charClass.name.includes("마법사") && stats.int <= 7) {
+                comment = `💀 [대참사 빌드] 지능 ${stats.int}짜리 ${charClass.name}! 마법 주문서를 거꾸로 들고 읽을 확률이 높습니다.`;
+            } else if (charClass.name.includes("전사") && stats.str <= 7) {
+                comment = `🪶 [종이인형 전사] 힘 ${stats.str}짜리 ${charClass.name}! 대검을 들다가 허리가 삐끗할지도 모릅니다.`;
+            } else if (charClass.name.includes("음유시인") && stats.cha <= 7) {
+                comment = `📢 [음치 바드] 매력 ${stats.cha}짜리 음유시인! 노래를 부르면 적과 아군 모두 귀를 막을 것입니다.`;
+            } else if (race.name.includes("반신") && (stats.str >= 16 || stats.int >= 16)) {
+                comment = `⚡ [이세계 먼치킨 각] 반신의 혈통에 압도적인 스탯까지! 여신의 실수가 분명합니다.`;
+            } else {
+                const maxStat = Math.max(stats.str, stats.dex, stats.int, stats.cha);
+                const minStat = Math.min(stats.str, stats.dex, stats.int, stats.cha);
+                comment = `🎲 최고 능력치 ${maxStat}, 최저 능력치 ${minStat}의 ${race.name} ${charClass.name}! 기상천외한 모험이 기다립니다.`;
+            }
+
+            commentText.textContent = comment;
+            commentBox.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-roll-race').addEventListener('click', rollRace);
+        document.getElementById('btn-roll-class').addEventListener('click', rollClass);
+        document.getElementById('btn-roll-stats').addEventListener('click', rollAllStats);
+        document.getElementById('btn-roll-all').addEventListener('click', () => {
+            rollRace();
+            rollClass();
+            rollAllStats();
+            showToast("운명의 주사위가 모두 굴려졌습니다!", "success");
+        });
+
+        document.querySelectorAll('.btn-roll-single-stat').forEach(btn => {
+            btn.addEventListener('click', (e) => rollSingleStat(e.target.dataset.stat));
+        });
+
+        document.querySelectorAll('.preset-bg-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.getElementById('char-name').value = e.target.dataset.name;
+                document.getElementById('char-bg').value = e.target.dataset.bg;
+                showToast("전생 배경 예시가 입력되었습니다.");
+            });
+        });
+
+        document.getElementById('btn-start-adventure').addEventListener('click', async () => {
+            const nameInput = document.getElementById('char-name').value.trim();
+            const bgInput = document.getElementById('char-bg').value.trim();
+
+            if (!nameInput) {
+                showToast("캐릭터 이름을 먼저 입력해 주세요!", "error");
+                document.getElementById('char-name').focus();
+                return;
+            }
+            if (!bgInput) {
+                showToast("전생 전 배경과 사망 계기를 입력해 주세요!", "error");
+                document.getElementById('char-bg').focus();
+                return;
+            }
+            if (!state.character.race || !state.character.charClass || 
+                state.character.stats.str === null || state.character.stats.dex === null || 
+                state.character.stats.int === null || state.character.stats.cha === null) {
+                showToast("종족, 직업, 4대 능력치 주사위를 모두 굴려주세요!", "error");
+                return;
+            }
+
+            state.character.name = nameInput;
+            state.character.background = bgInput;
+            state.turnCount = 0;
+
+            const calculatedMaxHp = Math.max(10, 15 + Math.floor(state.character.stats.str / 3) + state.character.race.hpBonus + state.character.charClass.hpBonus);
+            state.character.maxHp = calculatedMaxHp;
+            state.character.hp = calculatedMaxHp;
+
+            document.getElementById('sheet-name').textContent = state.character.name;
+            document.getElementById('sheet-hp').textContent = `${state.character.hp} / ${state.character.maxHp}`;
+            document.getElementById('sheet-race').textContent = state.character.race.name;
+            document.getElementById('sheet-class').textContent = state.character.charClass.name;
+            document.getElementById('sheet-str').textContent = state.character.stats.str;
+            document.getElementById('sheet-dex').textContent = state.character.stats.dex;
+            document.getElementById('sheet-int').textContent = state.character.stats.int;
+            document.getElementById('sheet-cha').textContent = state.character.stats.cha;
+            document.getElementById('sheet-traits').textContent = `[종족] ${state.character.race.trait} / [직업] ${state.character.charClass.trait}`;
+            document.getElementById('sheet-bg').textContent = state.character.background;
+
+            document.getElementById('creation-screen').classList.add('hidden');
+            document.getElementById('gameplay-screen').classList.remove('hidden');
+            document.getElementById('btn-reset-all').classList.remove('hidden');
+
+            await startOpeningSession();
+        });
+
+        document.getElementById('btn-hp-minus').addEventListener('click', () => {
+            state.character.hp = Math.max(0, state.character.hp - 1);
+            document.getElementById('sheet-hp').textContent = `${state.character.hp} / ${state.character.maxHp}`;
+        });
+        document.getElementById('btn-hp-plus').addEventListener('click', () => {
+            state.character.hp = Math.min(state.character.maxHp, state.character.hp + 1);
+            document.getElementById('sheet-hp').textContent = `${state.character.hp} / ${state.character.maxHp}`;
+        });
+
+        document.getElementById('btn-reset-all').addEventListener('click', () => {
+            state.chatHistory = [];
+            state.turnCount = 0;
+            document.getElementById('chat-log').innerHTML = '';
+            document.getElementById('gameplay-screen').classList.add('hidden');
+            document.getElementById('creation-screen').classList.remove('hidden');
+            document.getElementById('btn-reset-all').classList.add('hidden');
+            showToast("새로운 전생을 준비합니다.");
+        });
+
+        // Modals
+        document.getElementById('btn-rules').addEventListener('click', () => document.getElementById('rules-modal').classList.remove('hidden'));
+        document.getElementById('btn-close-rules').addEventListener('click', () => document.getElementById('rules-modal').classList.add('hidden'));
+        document.getElementById('rules-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'rules-modal') document.getElementById('rules-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-apikey').addEventListener('click', () => {
+            document.getElementById('input-apikey').value = getStoredApiKey();
+            document.getElementById('apikey-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-apikey').addEventListener('click', () => document.getElementById('apikey-modal').classList.add('hidden'));
+        document.getElementById('btn-save-apikey').addEventListener('click', () => {
+            const val = document.getElementById('input-apikey').value.trim();
+            localStorage.setItem(API_KEY_STORAGE, val);
+            updateApiKeyBadge();
+            document.getElementById('apikey-modal').classList.add('hidden');
+            showToast(val ? "Gemini API 키가 저장되었습니다." : "API 키가 비워졌습니다.", "success");
+        });
+        document.getElementById('btn-clear-apikey').addEventListener('click', () => {
+            localStorage.removeItem(API_KEY_STORAGE);
+            document.getElementById('input-apikey').value = "";
+            updateApiKeyBadge();
+            showToast("저장된 API 키를 삭제했습니다.");
+        });
+
+        function buildSystemInstruction() {
+            const c = state.character;
+            return `당신은 유머러스하면서도 몰입감 넘치는 한국어 '이세계 판타지 TRPG 게임 마스터(GM)'입니다.
+플레이어는 현대 지구에서 사망/사고를 겪고 이세계로 전생한 인물입니다.
+
+[플레이어 캐릭터 정보]
+- 이름: ${c.name}
+- 전생 전 배경: ${c.background}
+- 이세계 종족: ${c.race.name} (${c.race.trait})
+- 이세계 직업: ${c.charClass.name} (${c.charClass.trait})
+- 능력치 (1~20 기준): 힘(STR) ${c.stats.str}, 민첩(DEX) ${c.stats.dex}, 지능(INT) ${c.stats.int}, 매력(CHA) ${c.stats.cha}
+
+[핵심 게임 규칙 (d20 커스텀 룰)]
+1. 모든 위기, 전투, 설득, 마법 시전, 조사 등 불확실한 행동에는 1d20 주사위 판정을 요구하세요.
+2. 주사위 눈금 기준: 1(대실패), 2~9(실패), 10~19(성공), 20(대성공).
+3. 부조화 캐릭터 묘사 적극 활용하세요.
+4. 매 턴 2~3문단 이내로 생생하게 묘사하고 추천 행동 3가지를 제시하세요.
+
+[응답 출력 형식 - 반드시 JSON]
+{"narrative":"...","hpChange":0,"requiresRoll":true,"rollStatHint":"지능(INT)","suggestedActions":["선택지 1","선택지 2","선택지 3"]}`;
+        }
+
+        function generateLocalFallbackResponse(userMessageText) {
+            const c = state.character;
+            const rollMatch = userMessageText.match(/(?:결과:\s*\[?\s*|굴림:\s*)(\d+)/);
+            const rolled = rollMatch ? Number(rollMatch[1]) : null;
+
+            if (state.turnCount === 1) {
+                return {
+                    narrative: `눈을 뜨자 낯선 은빛 초원 위입니다. "${c.background}"라는 전생의 기억이 선명한 가운데, 당신은 **${c.race.name}** **${c.charClass.name}**(${c.name})의 몸으로 깨어났습니다.\n앞쪽 폐허 입구에서 수상한 마력 등불이 깜빡이고, 뒤편에서는 꼬리가 아홉 달린 여우 정령이 호기심 어린 눈으로 당신을 지켜보고 있습니다.`,
+                    hpChange: 0,
+                    requiresRoll: true,
+                    rollStatHint: "지능(INT)",
+                    suggestedActions: [
+                        "마력 등불의 구조를 조사한다",
+                        "여우 정령에게 말을 걸어 정보를 묻는다",
+                        "주변 지형을 살피며 조심스럽게 전진한다"
+                    ]
+                };
+            }
+
+            if (rolled !== null) {
+                if (rolled === 1) {
+                    return {
+                        narrative: `[대실패 1!] ${c.name}의 행동이 뜻밖의 방향으로 꼬여 버렸습니다! ${c.charClass.name} 특유의 허세가 발동하며 발을 헛디뎠고, 주변 웅덩이 물이 머리 위로 쏟아집니다.`,
+                        hpChange: -2,
+                        requiresRoll: true,
+                        rollStatHint: "민첩(DEX)",
+                        suggestedActions: [
+                            "재빨리 몸을 털고 자세를 바로잡는다",
+                            "엉망이 된 모습이라도 당당하게 밀어붙인다",
+                            "잠시 숨을 고르며 퇴로를 찾는다"
+                        ]
+                    };
+                }
+                if (rolled <= 9) {
+                    return {
+                        narrative: `[실패 ${rolled}] 의도한 만큼 매끄럽게 풀리지 않았습니다. 바람이 거세게 불어오며 계획이 한 박자 어긋났지만, 아직 충분히 만회할 수 있는 상황입니다.`,
+                        hpChange: -1,
+                        requiresRoll: true,
+                        rollStatHint: "매력(CHA)",
+                        suggestedActions: [
+                            "방식을 바꿔 다시 시도한다",
+                            "주변 도구나 지형을 활용해 돌파한다",
+                            "한 걸음 물러나 상황을 관망한다"
+                        ]
+                    };
+                }
+                if (rolled === 20) {
+                    return {
+                        narrative: `[대성공 20!] 기적적인 타이밍입니다! ${c.name}의 기지와 ${c.race.name}의 감각이 완벽하게 맞아떨어지며 숨겨져 있던 고대 유물 단서와 유리한 고지를 동시에 확보했습니다!`,
+                        hpChange: 2,
+                        requiresRoll: false,
+                        rollStatHint: "",
+                        suggestedActions: [
+                            "획득한 단서를 바탕으로 다음 구역으로 향한다",
+                            "발견한 흔적을 꼼꼼히 기록해 둔다",
+                            "주변의 숨겨진 통로가 더 있는지 확인한다"
+                        ]
+                    };
+                }
+                return {
+                    narrative: `[성공 ${rolled}] 무난하게 행동에 성공했습니다! ${c.name}의 시도가 통하면서 앞길의 장애물이 한결 수월해졌고, 새로운 길이 열립니다.`,
+                    hpChange: 0,
+                    requiresRoll: true,
+                    rollStatHint: "힘(STR)",
+                    suggestedActions: [
+                        "열린 길로 조심스럽게 나아간다",
+                        "주변의 흔적을 더 조사한다",
+                        "전생의 경험을 살려 기발한 수를 둔다"
+                    ]
+                };
+            }
+
+            return {
+                narrative: `"${userMessageText}"라는 선언에 맞춰 이야기가 이어집니다. 이세계의 바람이 스치며 새로운 국면이 펼쳐집니다. 주사위를 굴려 운명을 시험해 보세요!`,
+                hpChange: 0,
+                requiresRoll: true,
+                rollStatHint: "민첩(DEX)",
+                suggestedActions: [
+                    "1d20 주사위를 굴려 행동 결과를 판정한다",
+                    "조심스럽게 주변을 다시 살핀다",
+                    "대담하게 한 걸음 내딛는다"
+                ]
+            };
+        }
+
+        async function callGeminiGM(userMessageText) {
+            state.isGenerating = true;
+            state.turnCount += 1;
+            setLoadingState(true);
+
+            state.chatHistory.push({
+                role: "user",
+                parts: [{ text: userMessageText }]
+            });
+
+            const apiKey = getStoredApiKey();
+            let parsed = null;
+
+            if (apiKey) {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const payload = {
+                    contents: state.chatHistory,
+                    systemInstruction: { parts: [{ text: buildSystemInstruction() }] },
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                narrative: { type: "STRING" },
+                                hpChange: { type: "INTEGER" },
+                                requiresRoll: { type: "BOOLEAN" },
+                                rollStatHint: { type: "STRING" },
+                                suggestedActions: { type: "ARRAY", items: { type: "STRING" } }
+                            },
+                            required: ["narrative", "hpChange", "requiresRoll", "rollStatHint", "suggestedActions"]
+                        }
+                    }
+                };
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const result = await response.json();
+                    const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawText) throw new Error("Empty response");
+                    parsed = JSON.parse(rawText);
+                    state.chatHistory.push({ role: "model", parts: [{ text: rawText }] });
+                } catch (err) {
+                    showToast("API 연결에 문제가 있어 기본 GM 모드로 전환했습니다.", "error");
+                    parsed = generateLocalFallbackResponse(userMessageText);
+                }
+            } else {
+                parsed = generateLocalFallbackResponse(userMessageText);
+            }
+
+            if (typeof parsed.hpChange === 'number' && parsed.hpChange !== 0) {
+                state.character.hp = Math.min(state.character.maxHp, Math.max(0, state.character.hp + parsed.hpChange));
+                document.getElementById('sheet-hp').textContent = `${state.character.hp} / ${state.character.maxHp}`;
+                showToast(parsed.hpChange < 0 ? `체력이 ${Math.abs(parsed.hpChange)} 감소했습니다!` : `체력이 ${parsed.hpChange} 회복되었습니다!`, parsed.hpChange < 0 ? "error" : "success");
+            }
+
+            renderGMMessage(parsed);
+            renderSuggestedActions(parsed.suggestedActions || [], parsed.requiresRoll, parsed.rollStatHint);
+
+            state.isGenerating = false;
+            setLoadingState(false);
+        }
+
+        function setLoadingState(isLoading) {
+            const loader = document.getElementById('gm-loading');
+            const sendBtn = document.getElementById('btn-send-action');
+            const diceBtn = document.getElementById('btn-roll-d20-action');
+            const input = document.getElementById('player-input');
+
+            loader.classList.toggle('hidden', !isLoading);
+            sendBtn.disabled = isLoading;
+            diceBtn.disabled = isLoading;
+            input.disabled = isLoading;
+            sendBtn.classList.toggle('opacity-50', isLoading);
+            sendBtn.classList.toggle('cursor-not-allowed', isLoading);
+            diceBtn.classList.toggle('opacity-50', isLoading);
+            diceBtn.classList.toggle('cursor-not-allowed', isLoading);
+            if (!isLoading) input.focus();
+        }
+
+        function appendUserBubble(text, diceRoll = null) {
+            const chatLog = document.getElementById('chat-log');
+            const wrapper = document.createElement('div');
+            wrapper.className = "flex justify-end";
+
+            let diceBadge = "";
+            if (diceRoll !== null) {
+                let badgeColor = "bg-amber-500/20 text-amber-300 border-amber-500/40";
+                let label = "성공권";
+                if (diceRoll === 1) { badgeColor = "bg-rose-500/20 text-rose-300 border-rose-500/40"; label = "대실패!"; }
+                else if (diceRoll <= 9) { badgeColor = "bg-orange-500/20 text-orange-300 border-orange-500/40"; label = "실패권"; }
+                else if (diceRoll === 20) { badgeColor = "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"; label = "대성공!!"; }
+
+                diceBadge = `
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${badgeColor} text-xs font-bold mb-1.5">
+                        <i class="fa-solid fa-dice-d20"></i>
+                        <span>1d20 결과: ${diceRoll} (${label})</span>
+                    </div>
+                `;
+            }
+
+            wrapper.innerHTML = `
+                <div class="max-w-[85%] sm:max-w-[75%] bg-indigo-950/80 border border-indigo-500/30 rounded-2xl rounded-tr-sm px-4 py-3 text-sm text-slate-100 shadow-md">
+                    ${diceBadge}
+                    <p class="leading-relaxed whitespace-pre-wrap">${escapeHTML(text)}</p>
+                </div>
+            `;
+            chatLog.appendChild(wrapper);
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        function renderGMMessage(gmData) {
+            const chatLog = document.getElementById('chat-log');
+            const wrapper = document.createElement('div');
+            wrapper.className = "flex justify-start gap-3";
+
+            let rollBanner = "";
+            if (gmData.requiresRoll) {
+                const hintText = gmData.rollStatHint ? ` (${escapeHTML(gmData.rollStatHint)} 판정)` : "";
+                rollBanner = `
+                    <div class="mt-3 pt-2.5 border-t border-amber-500/20 flex items-center gap-2 text-xs text-amber-300 font-medium">
+                        <i class="fa-solid fa-dice-d20 text-amber-400"></i>
+                        <span>판정 요청${hintText}: 아래 <strong>[1d20 주사위 굴리기]</strong> 버튼을 눌러 운명을 시험하세요!</span>
+                    </div>
+                `;
+            }
+
+            wrapper.innerHTML = `
+                <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 mt-1">
+                    <i class="fa-solid fa-hat-wizard text-sm"></i>
+                </div>
+                <div class="max-w-[88%] sm:max-w-[80%] bg-arcane-950/90 border border-amber-500/25 rounded-2xl rounded-tl-sm px-4 py-3.5 text-sm sm:text-[15px] text-slate-200 shadow-lg">
+                    <div class="text-[11px] font-serif font-bold text-amber-400 mb-1">게임 마스터 (GM)</div>
+                    <p class="leading-relaxed whitespace-pre-wrap">${escapeHTML(gmData.narrative)}</p>
+                    ${rollBanner}
+                </div>
+            `;
+            chatLog.appendChild(wrapper);
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        function renderSuggestedActions(actions, requiresRoll) {
+            const container = document.getElementById('suggested-actions-container');
+            const list = document.getElementById('suggested-actions-list');
+            list.innerHTML = '';
+
+            if (!actions || actions.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            actions.forEach(actionText => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "text-left text-xs bg-arcane-900 hover:bg-arcane-800 text-amber-100 border border-amber-500/30 hover:border-amber-400 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5";
+                btn.innerHTML = `<i class="fa-solid fa-chevron-right text-[10px] text-amber-400"></i><span>${escapeHTML(actionText)}</span>`;
+                
+                btn.addEventListener('click', () => {
+                    if (state.isGenerating) return;
+                    if (requiresRoll) {
+                        const roll = rollDie(20);
+                        triggerDiceAnimation('action-dice-icon');
+                        appendUserBubble(actionText, roll);
+                        callGeminiGM(`${actionText} (1d20 주사위 굴림 결과: ${roll})`);
+                    } else {
+                        appendUserBubble(actionText);
+                        callGeminiGM(actionText);
+                    }
+                });
+                list.appendChild(btn);
+            });
+
+            container.classList.remove('hidden');
+        }
+
+        async function startOpeningSession() {
+            await callGeminiGM("게임을 시작합니다! 나의 전생 전 기억과 방금 뽑힌 이세계 캐릭터 시트를 바탕으로, 이세계에 막 눈을 뜬 오프닝 장면을 생생하게 묘사해 주세요.");
+        }
+
+        document.getElementById('action-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (state.isGenerating) return;
+            const input = document.getElementById('player-input');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            appendUserBubble(text);
+            callGeminiGM(text);
+        });
+
+        document.getElementById('btn-roll-d20-action').addEventListener('click', () => {
+            if (state.isGenerating) return;
+            triggerDiceAnimation('action-dice-icon');
+            const roll = rollDie(20);
+            const input = document.getElementById('player-input');
+            const customAction = input.value.trim();
+            input.value = '';
+
+            if (customAction) {
+                appendUserBubble(customAction, roll);
+                callGeminiGM(`${customAction} (1d20 주사위 굴림 결과: ${roll})`);
+            } else {
+                appendUserBubble("운명의 1d20 주사위를 굴립니다!", roll);
+                callGeminiGM(`판정을 위해 1d20 주사위를 굴렸습니다! 결과는 [ ${roll} ] 입니다.`);
+            }
+        });
+
+        updateApiKeyBadge();
+    </script>
+</body>
+</html>
